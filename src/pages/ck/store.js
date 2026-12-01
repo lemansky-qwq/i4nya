@@ -1,156 +1,376 @@
-
 // src/pages/ck/store.js
-// 云端帕累托前沿：匿名可读可写（不登录也能刷新最优解）。
-// 用户个人分数（需登录）先不实现，接口与规则预留，见文末 AUTH 段。
+// 云端 Pareto：普通解与 EXTRA 解分开保存。
+// 数据库存储原始公式分；展示和总分计算时，再按当前普通 Pareto 动态归一化。
 
-// db 来源只有这一行。你项目别处已有 Firebase 初始化的话，把它换成那边的路径就行，
-// 本文件其余代码与 Firebase 配置项再无耦合。
-import { get, ref, onValue, runTransaction } from "firebase/database";
-import { db, auth } from '../../lib/firebase';
+import { ref, onValue, runTransaction } from "firebase/database";
+import { db } from "../../lib/firebase";
 
-// ---- 计分权重：Cmds 更重要，Cost 次要。想再调只改这两行（加起来保持 1 即可）----
+// ---- 计分参数 ----
 export const W_CMD = 0.7;
 export const W_COST = 0.3;
-export const CMD_MAX = 8;    // 行数达到 8 时该维度只剩一半分；调大对长代码更宽容
+export const CMD_MAX = 8;
+export const MAX_SOLUTION_LENGTH = 20000;
 
-// 路径前缀。若要写进你库里已有的 scores 节点，只改这一行。
-const PARETO = (levelId) => `levels/${levelId}/pareto`;
+const PARETO = levelId => `levels/${levelId}/pareto`;
 
-
-// Cost 的满分基准：关卡默认槽位减去输入槽数
+// Cost 满分基准
 export function costBase(level) {
-  const k = level.tests[0].in.length;
-  return Math.max(1, (level.defaultSlots || 8) - k);
+    const inputCount = Number(level?.tests?.[0]?.in?.length) || 0;
+    const defaultSlots = Number(level?.defaultSlots) || 8;
+    return Math.max(1, defaultSlots - inputCount);
 }
 
-// 单值分数（仅用于展示与排序）。两维都用不截断的衰减式归一，
-// 保证严格单调：任何一维变差、另一维不变好，分数必定更低（clamp 截断会让超出基准的差距全部抹平）。
+// 原始公式分，范围由 level.difficulty 决定
 export function score(level, cost, cmds) {
-  const c = Math.max(0, cost), n = Math.max(1, cmds);
-  const sc = costBase(level) / (costBase(level) + c);      // 0 槽=1，用到基准值=0.5
-  const sm = CMD_MAX / (CMD_MAX + n - 1);                   // 1 行=1，20 行=0.5
-  return Math.round(1000 * (W_COST * sc + W_CMD * sm));
+    const c0 = Number(cost);
+    const n0 = Number(cmds);
+    const c = Number.isFinite(c0) ? Math.max(0, c0) : 0;
+    const n = Number.isFinite(n0) ? Math.max(1, n0) : 1;
+    const base = costBase(level);
+    const sc = base / (base + c);
+    const sm = CMD_MAX / (CMD_MAX + n - 1);
+    const d0 = Number(level?.difficulty);
+    const difficulty = Number.isFinite(d0) && d0 > 0 ? d0 : 100;
+    return Math.round(difficulty * (W_COST * sc + W_CMD * sm));
 }
 
-// 原始对象 -> 排序数组，顺手过滤脏 key / 脏值
-export function toList(val) {
-  if (!val) return [];
-  return Object.keys(val)
-    .map((k) => {
-      const item = val[k] || {};
-      // 优先读取对象内的 cost 属性；如果不存在，才尝试把键名当做数字
-      const cost = item.cost !== undefined ? Number(item.cost) : Number(k);
-      return {
-        _key: k, // 保存真实的键名，用于后续的删除操作
-        cost: cost,
-        cmds: Number(item.cmds),
-        nick: item.nick || "",
-        at: Number(item.at || 0),
-      };
-    })
-    // 只保留 cost 和 cmds 均为有效数字的记录
-    .filter((r) => Number.isFinite(r.cost) && Number.isFinite(r.cmds) && r.cmds >= 1)
-    .sort((a, b) => a.cost - b.cost || a.cmds - b.cmds);
+// EXTRA 的完整原始虚分：使用任意 EXTRA 指令，就取该解的完整公式分。
+// 不再按 10% 折算；归一化和实虚差值在 totalScore 中统一计算。
+export function extraScore(realScore, extraOps = []) {
+    const hasExtra = Array.isArray(extraOps) && extraOps.some(
+        op => typeof op === "string" && op.length > 0
+    );
+    if (!hasExtra) return 0;
+    const n = Number(realScore);
+    return Math.max(0, Number.isFinite(n) ? n : 0);
 }
 
-// 去支配，返回帕累托前沿（本地分数与云端数据都能用）
+function roundScore(n) {
+    return Math.round(n * 100) / 100;
+}
+
+function pointRawScore(point, level) {
+    const saved = Number(point?.realScore);
+    return Number.isFinite(saved) && saved > 0
+        ? saved
+        : score(level, point?.cost, point?.cmds);
+}
+
+// 原始对象 -> 排序数组。旧版虚分字段不再作为依据，按原始实分重建。
+export function toList(value) {
+    if (!value || typeof value !== "object") return [];
+
+    return Object.keys(value)
+        .map(key => {
+            const item = value[key] && typeof value[key] === "object"
+                ? value[key] : {};
+            const extraOps = Array.isArray(item.extraOps)
+                ? item.extraOps.filter(op => typeof op === "string")
+                : [];
+            const specialFullMark = !!item.specialFullMark;
+            const realScore = Number(item.realScore);
+
+            return {
+                _key: key,
+                cost: item.cost !== undefined ? Number(item.cost) : Number(key),
+                cmds: Number(item.cmds),
+                nick: typeof item.nick === "string" ? item.nick : "",
+                at: Number(item.at) || 0,
+                solution: typeof item.solution === "string" ? item.solution : "",
+                extraOps,
+                realScore: Number.isFinite(realScore) ? realScore : 0,
+                // 旧数据可能存的是 10% 虚分；读取时直接恢复为完整原始虚分。
+                virtualScore: !specialFullMark && extraOps.length && Number.isFinite(realScore)
+                    ? Math.max(0, realScore)
+                    : 0,
+                specialFullMark,
+            };
+        })
+        .filter(row =>
+            Number.isFinite(row.cost) &&
+            Number.isFinite(row.cmds) &&
+            row.cost >= 0 &&
+            row.cmds >= 1
+        )
+        .sort((a, b) => a.cost - b.cost || a.cmds - b.cmds);
+}
+
+// 二维 Pareto 前沿
 export function pareto(list) {
-	if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const s of list) {
-    // 已有解支配它（含完全相同的重复点）-> 丢弃新点
-    if (out.some((o) => o.cost <= s.cost && o.cmds <= s.cmds)) continue;
-    // 反过来把被新点支配的旧点删掉，否则前沿里会残留被支配项
-    for (let i = out.length - 1; i >= 0; i--) {
-      if (s.cost <= out[i].cost && s.cmds <= out[i].cmds) out.splice(i, 1);
-    }
-    out.push(s);
-  }
-  out.sort((a, b) => a.cost - b.cost || a.cmds - b.cmds);
-  return out;
-}
-
-// 前沿里得分最高的那个点（前沿内各点互不支配，得分最高者即展示用的最佳）
-export function best(list, level) {
-	if (!Array.isArray(list)) return null;
-  let top = null;
-  for (const s of list) {
-    if (!top || score(level, s.cost, s.cmds) > score(level, top.cost, top.cmds)) top = s;
-  }
-  return top;
-}
-
-// 订阅当前关卡的全局前沿；返回取消订阅函数
-export function watchPareto(levelId, cb) {
-  return onValue(ref(db, PARETO(levelId)), (snap) => cb(pareto(toList(snap.val()))));
-}
-
-// 上报一次解。事务锁整个 pareto 节点，保证并发下前沿仍是前沿。
-// 返回 { ok, dominated, list, error? }
-// 原始对象 -> 排序数组，顺手过滤脏 key / 脏值
-
-
-// 上报一次解。事务锁整个 pareto 节点，保证并发下前沿仍是前沿。
-// 上报一次解。事务锁整个 pareto 节点，保证并发下前沿仍是前沿。
-// 安全提取当前值的辅助函数
-function getSafeVal(cur) {
-  if (!cur) return null;
-  // 如果是 DataSnapshot，它会有 val 方法
-  if (typeof cur.val === "function") return cur.val();
-  // 如果是重试时传入的纯对象，直接返回
-  return cur;
-}
-
-// 上报一次解。事务锁整个 pareto 节点，保证并发下前沿仍是前沿。
-export async function submitPareto(levelId, cost, cmds, meta = {}) {
-  const c = Math.max(0, Math.floor(cost));
-  const n = Math.max(1, Math.floor(cmds));
-  const top = ref(db, PARETO(levelId));
-
-  let res;
-  try {
-    res = await runTransaction(top, (cur) => {
-      // 使用安全提取函数，解决 .val is not a function
-      const rows = toList(getSafeVal(cur));
-
-      // 已有解支配新解 -> 取消写入
-      if (rows.some((s) => s.cost <= c && s.cmds <= n)) return;
-
-      // 新解支配的旧解置 null 删除
-      const patch = {};
-      for (const s of rows) {
-        if (c <= s.cost && n <= s.cmds) {
-          patch[s._key] = null;
+    if (!Array.isArray(list)) return [];
+    const sorted = [...list].sort(
+        (a, b) => a.cost - b.cost || a.cmds - b.cmds
+    );
+    const out = [];
+    for (const item of sorted) {
+        if (out.some(old => old.cost <= item.cost && old.cmds <= item.cmds)) {
+            continue;
         }
-      }
-      // 写入新解
-      patch[c] = { cost: c, cmds: n, at: Date.now() };
-      if (meta.nick) patch[c].nick = String(meta.nick).slice(0, 24);
-      
-      return patch;
-    });
-  } catch (e) {
-    return { ok: false, dominated: false, error: String(e && e.message ? e.message : e) };
-  }
-
-  if (!res.committed) {
-    if (res.error) {
-      return { ok: false, dominated: false, error: res.error.message || String(res.error) };
+        out.push(item);
     }
-    // 被支配时，安全读取当前快照
-    const currentVal = getSafeVal(res.snapshot);
-    return { ok: false, dominated: true, list: pareto(toList(currentVal)) };
-  }
-  
-  // 写入成功时，安全读取最新快照
-  const finalVal = getSafeVal(res.snapshot);
-  return { ok: true, dominated: false, list: pareto(toList(finalVal)) };
+    return out;
 }
 
+// 返回某个赛道中公式分最高的“计分解”。
+// 特殊破格满分只记 Pareto，不计积分。
+export function best(list, level) {
+    if (!Array.isArray(list)) return null;
+    let top = null;
+    for (const item of list) {
+        if (item.specialFullMark) continue;
+        if (!top) {
+            top = item;
+            continue;
+        }
+        const s = pointRawScore(item, level);
+        const t = pointRawScore(top, level);
+        if (
+            s > t ||
+            (s === t && item.cost < top.cost) ||
+            (s === t && item.cost === top.cost && item.cmds < top.cmds)
+        ) {
+            top = item;
+        }
+    }
+    return top;
+}
 
-// ---- AUTH（预留，本轮不实现）----
-// 登录版只需再接 firebase/auth，路径改成：
-//   users/{uid}/best/{levelId} = { cost, cmds, at }        各自独立，不会互相覆盖
-//   rules: users/$uid ".write": "auth.uid === $uid"
-// 前沿节点保持匿名可写，个人分数保持登录可写，两套权限互不影响。
-// 注意 signInAnonymously 必须依赖已填写的 apiKey 与 appId。
+// 关卡理论满分（difficulty）
+export function levelMaxScore(level) {
+    const d = Number(level?.difficulty);
+    return Number.isFinite(d) && d > 0 ? d : 100;
+}
+
+// 动态比例：当前普通 Pareto 的最高计分解映射为关卡满分。
+// 没有普通计分解时不缩放，EXTRA 保留完整原始分。
+export function scoreScale(tracks, level) {
+    const normalBest = best(tracks?.normal, level);
+    const rawBest = normalBest ? pointRawScore(normalBest, level) : 0;
+    return rawBest > 0 ? levelMaxScore(level) / rawBest : 1;
+}
+
+// 将单个点按当前普通 Pareto 的比例换算。
+export function normalizedScore(point, tracks, level) {
+    if (!point || point.specialFullMark) return 0;
+    return roundScore(pointRawScore(point, level) * scoreScale(tracks, level));
+}
+
+// 排行榜显示用副本，不修改 Firebase 中保存的原始分。
+// 普通表：实分显示归一化后的分数。
+// EXTRA 表：实分保留原始公式分，虚分显示完整归一化分（例如 212.35）。
+export function normalizedTracks(tracks, level) {
+    const scale = scoreScale(tracks, level);
+    const convert = (list, lane) => (Array.isArray(list) ? list : []).map(point => {
+        const raw = pointRawScore(point, level);
+        const special = !!point.specialFullMark;
+        return {
+            ...point,
+            rawScore: raw,
+            realScore: lane === "normal" && !special
+                ? roundScore(raw * scale)
+                : raw,
+            virtualScore: lane === "extra" && !special
+                ? roundScore(raw * scale)
+                : 0,
+        };
+    });
+
+    return {
+        normal: convert(tracks?.normal, "normal"),
+        extra: convert(tracks?.extra, "extra"),
+    };
+}
+
+// 总分规则：
+// 1. 普通 Pareto 最高计分解 -> 关卡满分 M。
+// 2. EXTRA 最高计分解按同一比例换算为 E。
+// 3. 最终为 M + (E - M)i；没有普通解时 M=0、比例=1，因此为 0 + E i。
+// 例如原始普通 162、EXTRA 172、关卡满分 200：E=212.35，总分 200+12.35i。
+export function totalScore(tracks, level) {
+    const normalBest = best(tracks?.normal, level);
+    const extraBest = best(tracks?.extra, level);
+    const scale = scoreScale(tracks, level);
+
+    const rawReal = normalBest ? pointRawScore(normalBest, level) : 0;
+    const rawExtra = extraBest ? pointRawScore(extraBest, level) : 0;
+    const real = normalBest ? levelMaxScore(level) : 0;
+    const extraFull = extraBest ? roundScore(rawExtra * scale) : 0;
+    const virtual = extraBest ? roundScore(extraFull - real) : 0;
+
+    return { real, virtual, extraFull, scale, rawReal, rawExtra };
+}
+
+// 兼容旧版 levels/{id}/pareto/{cost}
+function getTracks(value) {
+    if (!value || typeof value !== "object") {
+        return { normal: [], extra: [] };
+    }
+    const legacy = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (key !== "normal" && key !== "extra" && /^\d+$/.test(key)) {
+            legacy[key] = item;
+        }
+    }
+    return {
+        normal: pareto([...toList(legacy), ...toList(value.normal)]),
+        extra: pareto(toList(value.extra)),
+    };
+}
+
+// 数组 -> Firebase 对象。保存原始公式分，不保存动态归一化结果。
+function toTrackObject(list) {
+    const obj = {};
+    for (const point of pareto(list)) {
+        const extraOps = Array.isArray(point.extraOps) ? point.extraOps : [];
+        const realScore = Number(point.realScore) || 0;
+        const specialFullMark = !!point.specialFullMark;
+        const item = {
+            cost: point.cost,
+            cmds: point.cmds,
+            at: point.at || Date.now(),
+            solution: point.solution || "",
+            extraOps,
+            realScore,
+            virtualScore: !specialFullMark ? extraScore(realScore, extraOps) : 0,
+            specialFullMark,
+        };
+        if (point.nick) item.nick = String(point.nick).slice(0, 24);
+        obj[String(point.cost)] = item;
+    }
+    return obj;
+}
+
+// 订阅当前关卡的两个 Pareto；回调格式 { normal: [], extra: [] }
+export function watchPareto(levelId, cb, onError) {
+    return onValue(
+        ref(db, PARETO(levelId)),
+        snapshot => cb(getTracks(snapshot.val())),
+        typeof onError === "function"
+            ? onError
+            : error => console.error("读取 Pareto 失败：", error)
+    );
+}
+
+// 上报一次解。meta.extraOps 由 index.jsx 根据章节规则筛选。
+export async function submitPareto(levelId, cost, cmds, meta = {}) {
+    meta = meta && typeof meta === "object" ? meta : {};
+
+    const rawCost = Number(cost);
+    const rawCmds = Number(cmds);
+    if (!Number.isFinite(rawCost) || rawCost < 0 || rawCost > 9999) {
+        return { ok: false, dominated: false, error: "Cost 必须是 0～9999 的有限数字" };
+    }
+    if (!Number.isFinite(rawCmds) || rawCmds < 1 || rawCmds > 500) {
+        return { ok: false, dominated: false, error: "Cmds 必须是 1～500 的有限数字" };
+    }
+
+    const c = Math.floor(rawCost);
+    const n = Math.floor(rawCmds);
+    const solution = typeof meta.solution === "string" ? meta.solution : "";
+    if (!solution.trim()) {
+        return { ok: false, dominated: false, error: "缺少解法" };
+    }
+    if (solution.length > MAX_SOLUTION_LENGTH) {
+        return {
+            ok: false,
+            dominated: false,
+            error: `解法过长（最多 ${MAX_SOLUTION_LENGTH} 个字符）`,
+        };
+    }
+
+    const extraOps = Array.isArray(meta.extraOps)
+        ? [...new Set(meta.extraOps.filter(op => typeof op === "string" && op.length > 0))]
+        : [];
+    const track = extraOps.length ? "extra" : "normal";
+    const nick = meta.nick ? String(meta.nick).slice(0, 24) : "";
+    const rawRealScore = Number(meta.realScore);
+    const realScore = Number.isFinite(rawRealScore) ? Math.max(0, rawRealScore) : 0;
+    const specialFullMark = !!meta.specialFullMark;
+    const virtualScore = specialFullMark ? 0 : extraScore(realScore, extraOps);
+
+    const candidate = {
+        cost: c,
+        cmds: n,
+        at: Date.now(),
+        solution,
+        extraOps,
+        realScore,
+        virtualScore,
+        specialFullMark,
+    };
+    if (nick) candidate.nick = nick;
+
+    const top = ref(db, PARETO(levelId));
+    let res;
+    let rejectReason = "duplicate";
+
+    try {
+        res = await runTransaction(top, current => {
+            const tracks = getTracks(current);
+            const rows = tracks[track];
+
+            const strictDominator = rows.some(point =>
+                point.cost <= c &&
+                point.cmds <= n &&
+                (point.cost < c || point.cmds < n)
+            );
+            if (strictDominator) {
+                rejectReason = "dominated";
+                return;
+            }
+
+            const exact = rows.find(point => point.cost === c && point.cmds === n);
+            if (exact) {
+                const betterReal = candidate.realScore > exact.realScore;
+                const betterVirtual = candidate.virtualScore > (Number(exact.virtualScore) || 0);
+                const fillsMissingSolution = !exact.solution;
+                if (!betterReal && !betterVirtual && !fillsMissingSolution) {
+                    rejectReason = "duplicate";
+                    return;
+                }
+            }
+
+            rejectReason = "";
+            const nextRows = rows.filter(point => !(c <= point.cost && n <= point.cmds));
+            nextRows.push(candidate);
+
+            return {
+                normal: track === "normal" ? toTrackObject(nextRows) : toTrackObject(tracks.normal),
+                extra: track === "extra" ? toTrackObject(nextRows) : toTrackObject(tracks.extra),
+            };
+        });
+    } catch (error) {
+        return {
+            ok: false,
+            dominated: false,
+            error: String(error?.message || error),
+        };
+    }
+
+    const snapshotValue = res?.snapshot && typeof res.snapshot.val === "function"
+        ? res.snapshot.val()
+        : res?.snapshot;
+    const finalTracks = getTracks(snapshotValue);
+
+    if (!res?.committed) {
+        return {
+            ok: false,
+            dominated: rejectReason === "dominated",
+            duplicate: rejectReason === "duplicate",
+            track,
+            list: finalTracks[track],
+            normal: finalTracks.normal,
+            extra: finalTracks.extra,
+        };
+    }
+
+    return {
+        ok: true,
+        dominated: false,
+        duplicate: false,
+        track,
+        list: finalTracks[track],
+        normal: finalTracks.normal,
+        extra: finalTracks.extra,
+    };
+}
