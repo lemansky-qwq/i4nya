@@ -203,7 +203,7 @@ export default function CKPage() {
                 <li><code>if x y l</code>：如果槽位 x 等于 y，跳转到第 l 行执行一次（执行完返回下一行）。</li>
               </ul>
               <p><b>标签跳转：</b> 你可以在行首写 <code>@loop:</code> 定义标签，然后在 if 中使用 <code>@loop</code> 代替行号。</p>
-              <p><b>计分规则：</b> 系统计算你实际用到的最深层槽位与代码行数，记为 <code>(Cost, Cmds)</code>，两者越小越好；得分按 Cmds 为主、Cost 为辅折算为 0 到 100 分。</p>
+              <p><b>计分规则：</b> 系统计算你实际用到的最深层槽位与代码行数，记为 <code>(Cost, Cmds)</code>，两者越小越好；得分按 Cmds 为主、Cost 为辅折算为 0 到 1000 分。</p>
             </div>
             <button className="btn btn-primary" onClick={() => setShowIntro(false)} style={{ marginTop: "20px" }}>我知道了</button>
           </div>
