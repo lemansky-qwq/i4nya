@@ -3,14 +3,17 @@ import { parse, run } from "./engine";
 import { LEVELS } from "./levels";
 import "./ck.css";
 
+// 全局默认配置
+const DEFAULT_SLOTS = 8;
+
 export default function CKPage() {
   const [levelId, setLevelId] = useState(LEVELS[0].id);
   const level = LEVELS.find(l => l.id === levelId);
 
-  // 用户配置
-  const [slots, setSlots] = useState(8); // 作为最大可用槽位限制
-  const [inputStr, setInputStr] = useState("5, 7");
-  const [outputSlot, setOutputSlot] = useState(7);
+  // 用户配置（从 localStorage 读取，如果没有则用关卡默认值）
+  const [slots, setSlots] = useState(level.defaultSlots || DEFAULT_SLOTS);
+  const [inputStr, setInputStr] = useState(level.tests[0].in.join(", "));
+  const [outputSlot, setOutputSlot] = useState((level.defaultSlots || DEFAULT_SLOTS) - 1);
   const [code, setCode] = useState("");
 
   // 运行结果 & 状态
@@ -18,6 +21,9 @@ export default function CKPage() {
   const [trace, setTrace] = useState([]);
   const [traceIdx, setTraceIdx] = useState(0);
   const [scores, setScores] = useState([]);
+  
+  // 介绍页开关
+  const [showIntro, setShowIntro] = useState(false);
 
   // 解析输入
   const parsedInputs = useMemo(() => {
@@ -28,47 +34,55 @@ export default function CKPage() {
   const { maxUsedSlot, currentCost } = useMemo(() => {
     let maxSlot = Math.max(outputSlot, parsedInputs.length - 1);
     const lines = code.split('\n');
-    
     for (const line of lines) {
       const t = line.replace(/#.*$/, "").trim();
       if (!t || t.startsWith('@')) continue;
       const tok = t.split(/\s+/);
-      
-      // 提取操作数中的槽位索引（忽略标签和非数字）
       const extractSlots = (tokens, count) => {
         for (let i = 1; i <= count; i++) {
-          if (tokens[i] && /^\d+$/.test(tokens[i])) {
-            maxSlot = Math.max(maxSlot, Number(tokens[i]));
-          }
+          if (tokens[i] && /^\d+$/.test(tokens[i])) maxSlot = Math.max(maxSlot, Number(tokens[i]));
         }
       };
-
-      if (tok[0] === '-' || tok[0] === '/' || tok[0] === 'cmp') {
-        extractSlots(tok, 3);
-      } else if (tok[0] === 'if') {
-        extractSlots(tok, 2);
-      }
+      if (['-', '/', 'cmp'].includes(tok[0])) extractSlots(tok, 3);
+      else if (tok[0] === 'if') extractSlots(tok, 2);
     }
-    
-    const usedSlots = maxSlot + 1;
-    return {
-      maxUsedSlot: maxSlot,
-      currentCost: usedSlots - parsedInputs.length - 1
-    };
+    return { maxUsedSlot: maxSlot, currentCost: (maxSlot + 1) - parsedInputs.length - 1 };
   }, [code, outputSlot, parsedInputs]);
 
-  // 初始化关卡
+  // 切换关卡：加载该关卡的历史状态
   useEffect(() => {
-    setSlots(8);
-    setInputStr(level.tests[0].in.join(", "));
-    setOutputSlot(7);
-    setCode("");
+    const savedStateStr = localStorage.getItem(`ck_state_${level.id}`);
+    if (savedStateStr) {
+      try {
+        const state = JSON.parse(savedStateStr);
+        setSlots(state.slots || level.defaultSlots || DEFAULT_SLOTS);
+        setInputStr(state.inputStr || level.tests[0].in.join(", "));
+        setOutputSlot(state.outputSlot !== undefined ? state.outputSlot : (level.defaultSlots || DEFAULT_SLOTS) - 1);
+        setCode(state.code || "");
+      } catch (e) {
+        console.error("读取存档失败", e);
+      }
+    } else {
+      // 首次进入该关卡，给默认配置
+      setSlots(level.defaultSlots || DEFAULT_SLOTS);
+      setInputStr(level.tests[0].in.join(", "));
+      setOutputSlot((level.defaultSlots || DEFAULT_SLOTS) - 1);
+      setCode("");
+    }
+
     setTrace([]);
     setLogs([]);
-    
-    const saved = localStorage.getItem(`ck_scores_${level.id}`);
-    setScores(saved ? JSON.parse(saved) : []);
+    setTraceIdx(0);
+
+    const savedScores = localStorage.getItem(`ck_scores_${level.id}`);
+    setScores(savedScores ? JSON.parse(savedScores) : []);
   }, [levelId, level]);
+
+  // 每次修改代码或配置时，自动保存状态
+  useEffect(() => {
+    const stateToSave = { slots, inputStr, outputSlot, code };
+    localStorage.setItem(`ck_state_${level.id}`, JSON.stringify(stateToSave));
+  }, [slots, inputStr, outputSlot, code, level.id]);
 
   // 自动修正 outputSlot 与滑块
   useEffect(() => {
@@ -91,22 +105,13 @@ export default function CKPage() {
     setTrace([]);
     setTraceIdx(0);
 
-    if (parsedInputs.length === 0) {
-      return setLogs([{ type: "error", msg: "请输入测试数据" }]);
-    }
+    if (parsedInputs.length === 0) return setLogs([{ type: "error", msg: "请输入测试数据" }]);
 
-    // 1. 解析代码
     const { code: parsedCode, errors } = parse(code, slots);
-    if (errors.length > 0) {
-      return setLogs([{ type: "error", msg: errors[0] }]);
-    }
-    if (parsedCode.length === 0) {
-      return setLogs([{ type: "error", msg: "代码为空" }]);
-    }
+    if (errors.length > 0) return setLogs([{ type: "error", msg: errors[0] }]);
+    if (parsedCode.length === 0) return setLogs([{ type: "error", msg: "代码为空" }]);
 
-    // 2. 运行当前自定义输入
     const res = run(parsedCode, slots, parsedInputs.length, outputSlot, parsedInputs);
-    
     if (!res.ok) {
       setLogs([{ type: "error", msg: res.error }]);
       if (res.trace) setTrace(res.trace);
@@ -116,7 +121,7 @@ export default function CKPage() {
     setTrace(res.trace);
     setTraceIdx(res.trace.length - 1);
 
-    // 3. 校验内置测试用例
+    // 校验所有内置测试用例
     let allPass = true;
     for (const t of level.tests) {
       const r = run(parsedCode, slots, t.in.length, outputSlot, t.in);
@@ -126,20 +131,11 @@ export default function CKPage() {
       }
     }
 
-        if (allPass) {
-      // 结算时直接给出 (cost, cmd)
-      const finalCost = currentCost;
-      const finalCmds = parsedCode.length;
-      
-      setLogs([{ 
-        type: "success", 
-        msg: `✅ 测试全通过！当前解得分 (Cost, Cmds) = (${finalCost}, ${finalCmds})，实际耗时 ${res.steps} 步。` 
-      }]);
-      
-      // 存入最优解列表
-      saveScore({ cost: finalCost, cmds: finalCmds, date: Date.now() });
+    if (allPass) {
+      setLogs([{ type: "success", msg: `✅ 测试全通过！得分 (Cost, Cmds) = (${currentCost}, ${parsedCode.length})，耗时 ${res.steps} 步。` }]);
+      saveScore({ cost: currentCost, cmds: parsedCode.length, date: Date.now() });
     } else {
-      setLogs([{ type: "warning", msg: `⚠️ 自定义输入运行输出: ${res.output}，未通过关卡内置测试。` }]);
+      setLogs([{ type: "warning", msg: `⚠️ 自定义运行输出: ${res.output}，未通过关卡内置测试。` }]);
     }
   };
 
@@ -159,8 +155,33 @@ export default function CKPage() {
 
   return (
     <div className="ck-layout">
+      {/* 规则介绍遮罩层 */}
+      {showIntro && (
+        <div className="ck-modal-mask" onClick={() => setShowIntro(false)}>
+          <div className="ck-modal card" onClick={e => e.stopPropagation()}>
+            <h2 className="text-primary">游玩方式</h2>
+            <div className="text-secondary" style={{ lineHeight: "1.6", fontSize: "15px" }}>
+              <p>你的目标是写出一段代码，让唱片机完成特定的数学计算。你的代码由若干行指令组成。</p>
+              <p><b>可用指令：</b></p>
+              <ul>
+                <li><code>- x y z</code>：让槽位 x 的值变成 <code>槽位y - 槽位z</code>。</li>
+                <li><code>/ x y z</code>：让槽位 x 的值变成 <code>槽位y / 槽位z</code>。</li>
+                <li><code>cmp x y z</code>：比较槽位 y 和 z，如果大于则 x 为 1，等于为 0，小于为 -1。</li>
+                <li><code>if x y l</code>：如果槽位 x 等于 y，跳转到第 l 行执行一次（执行完返回下一行）。</li>
+              </ul>
+              <p><b>标签跳转：</b> 你可以在行首写 <code>@loop:</code> 定义标签，然后在 if 中使用 <code>@loop</code> 代替行号。</p>
+              <p><b>计分规则：</b> 系统会计算你实际用到的最深层槽位和代码行数，记为 <code>(Cost, Cmds)</code>。Cost 越少、Cmds 越少越好。</p>
+            </div>
+            <button className="btn btn-primary" onClick={() => setShowIntro(false)} style={{ marginTop: '20px' }}>我知道了</button>
+          </div>
+        </div>
+      )}
+
       <aside className="ck-sidebar card">
-        <h3 className="text-primary">破碎的唱片机</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+          <h3 className="text-primary" style={{ margin: 0 }}>破碎的唱片机</h3>
+          <button className="btn btn-secondary" onClick={() => setShowIntro(true)} style={{ padding: '4px 8px', fontSize: '12px' }}>游玩指南</button>
+        </div>
         
         <div className="ck-levels">
           {LEVELS.map(l => (
@@ -193,7 +214,7 @@ export default function CKPage() {
           </select>
 
           <div className="ck-cost-info card">
-            实际用到最大槽位: {maxUsedSlot} <br/>
+            最大槽位: {maxUsedSlot} <br/>
             Cost = {maxUsedSlot + 1} (总) - {parsedInputs.length} (输入) - 1 (输出) = <b>{currentCost}</b>
           </div>
         </div>
