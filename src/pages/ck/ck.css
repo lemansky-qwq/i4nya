@@ -1,0 +1,159 @@
+/* src/pages/ck/ck.css */
+
+.ck-layout {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  padding: 16px;
+  height: calc(100vh - 80px);
+  box-sizing: border-box;
+  background-color: transparent;
+}
+
+/* 左侧 */
+.ck-sidebar {
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.ck-sidebar h3 { margin-top: 0; margin-bottom: 16px; }
+
+.ck-config {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ck-config label { font-size: 14px; margin-bottom: 4px; }
+
+.ck-cost-info {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-color);
+  padding: 12px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 14px;
+}
+.ck-cost-info b { font-size: 18px; }
+
+/* 中间 */
+.ck-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ck-header h3 { margin-top: 0; margin-bottom: 8px; }
+.ck-header p { margin: 0; font-size: 14px; }
+
+.ck-editor-container {
+  flex: 1;
+  display: flex;
+  padding: 0;
+  overflow: hidden; /* 限制外层 */
+}
+
+.ck-editor {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  font-family: 'Fira Code', 'Courier New', monospace;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: none;
+  border: none;
+  outline: none;
+  border-radius: 8px;
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+  
+  /* 修复裁剪，添加滑条 */
+  overflow-y: auto; 
+  white-space: pre-wrap;
+}
+
+.ck-logs {
+  height: 120px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 14px;
+}
+.log-item { margin-bottom: 6px; }
+.log-item.success { color: var(--success-color); }
+.log-item.warning { color: var(--warning-color); }
+.log-item.error { color: var(--danger-color); }
+
+/* 右侧 */
+.ck-rightbar {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ck-trace-panel, .ck-scores-panel { display: flex; flex-direction: column; }
+
+.trace-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.trace-controls button { padding: 4px 8px; font-size: 12px; }
+
+.trace-pc { font-family: monospace; font-size: 14px; margin-bottom: 12px; }
+
+.trace-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.slot {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 13px;
+  border: 1px solid var(--card-border);
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+}
+.slot.input {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+.slot.output {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+  background-color: var(--error-bg);
+}
+.slot-idx { color: var(--text-muted); }
+.slot-val { font-weight: bold; }
+
+/* 表格 */
+.ck-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ck-table th, .ck-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+}
+.ck-table th { color: var(--text-secondary); font-weight: normal; }
+.ck-table td { color: var(--text-primary); }
+
+/* 覆盖全局 button */
+.ck-layout button { margin: 0; }

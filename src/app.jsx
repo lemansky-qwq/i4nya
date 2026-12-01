@@ -36,6 +36,7 @@ import Diff from './pages/fresco/diff';
 import Fplay from './pages/fresco/fplay';
 import Board from './pages/fresco/board';
 import FrescoAbout from './pages/fresco/about';
+import CKPage from "./pages/ck";
 
 import './components/theme.css';
 
@@ -159,6 +160,7 @@ useEffect(() => {
           <Route path="/link-account" element={<LinkAccount />} />
           <Route path="/auth/github/callback" element={<GitHubCallback />} />
           <Route path="*" element={<NotFound />} />
+		  <Route path="/ck" element={<CKPage />} />
         </Routes>
       </div>
     </>
