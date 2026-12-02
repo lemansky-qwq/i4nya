@@ -72,7 +72,7 @@ export const LEVELS = [
     specialRules: { id: "no-div", absentOps: ["/"], fullMark: true, paretoOnly: true },
   }),
 
-  lv("homop", "4. Homo Plus", "ch1", "n + 1145141919810", "n + 1145141919810", n => n + 1145141919810, [1, 100], 14, 400, {
+  lv("homop", "4. Homo Plus", "ch1", "n", "n + 1145141919810", n => n + 1145141919810, [1, 100], 14, 400, {
     requires: ["add1"],
     specialRules: { id: "no-div", absentOps: ["/"], fullMark: true, paretoOnly: true },
   }),

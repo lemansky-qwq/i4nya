@@ -320,12 +320,14 @@ if (!specialFullMark) saveScore(resultScore);
     }
   };
 
-  const myFront = pareto(scores.filter(p => !p.extraOps?.length));
-  const bestMine = best(myFront, level, myFront);
-  const bestCloud = best(cloud.normal || [], level, cloud.normal || []);
-  const mergedNormal = pareto(
-    mergePoints(cloud.normal, scores.filter(p => !p.extraOps?.length))
-  );
+ const myFront = pareto(scores.filter(p => !p.extraOps?.length));
+
+const mergedNormal = pareto(
+  mergePoints(cloud.normal, scores.filter(p => !p.extraOps?.length))
+);
+
+const bestMine = best(myFront, level, mergedNormal);
+const bestCloud = best(cloud.normal || [], level, mergedNormal);
 
   // 公共 EXTRA 已由服务端事务按公共普通 Pareto 校验；
   // 本地普通记录不应反过来隐藏已经存在的公共 EXTRA 点。
@@ -577,18 +579,26 @@ if (!specialFullMark) saveScore(resultScore);
             <thead><tr><th>Cost</th><th>Cmds</th><th>实分</th></tr></thead>
             <tbody>
               {safeParetoScores.map((s, i) => (
-                <tr key={i}><td>{s.cost}</td><td>{s.cmds}</td><td>{score(level, s, myFront)}</td></tr>
-              ))}
+  <tr key={i}>
+    <td>{s.cost}</td>
+    <td>{s.cmds}</td>
+    <td>{score(level, s, mergedNormal)}</td>
+  </tr>
+))}
               {safeParetoScores.length === 0 && <tr><td colSpan="3" className="text-muted" style={{ textAlign: "center" }}>暂无记录</td></tr>}
             </tbody>
           </table>
           {bestMine && (
-            <p className="text-muted" style={{ fontSize: "12px", marginTop: "6px" }}>
-              我的最佳 {score(level, bestMine, myFront)} 分，与云端普通最佳差 {
-                Math.max(0, (bestCloud ? (Number(bestCloud.realScore) > 0 ? Number(bestCloud.realScore) : score(level, bestCloud, cloud.normal || [])) : 0) - score(level, bestMine, myFront))
-              } 分。
-            </p>
-          )}
+  <p className="text-muted" style={{ fontSize: "12px", marginTop: "6px" }}>
+    我的最佳 {score(level, bestMine, mergedNormal)} 分，与云端普通最佳差 {
+      Math.max(
+        0,
+        (bestCloud ? score(level, bestCloud, mergedNormal) : 0) -
+        score(level, bestMine, mergedNormal)
+      )
+    } 分。
+  </p>
+)}
         </div>
       </aside>
     </div>
