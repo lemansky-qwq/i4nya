@@ -18,3 +18,13 @@ export const auth = getAuth(app);
 export const db = getDatabase(app);
 export const firestore = getFirestore(app); // 导出 Firestore
 export default app;
+
+import { onAuthStateChanged } from 'firebase/auth';
+
+onAuthStateChanged(auth, user => {
+    console.log('[CK Auth Debug]', {
+        uid: user?.uid,
+        isAnonymous: user?.isAnonymous,
+        authenticated: !!user
+    });
+});

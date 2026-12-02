@@ -1,274 +1,58 @@
 /* src/pages/ck/ck.css */
-
-.ck-layout {
-  display: flex;
-  flex-direction: row;
-  gap: 16px;
-  padding: 16px;
-  height: calc(100vh - 80px);
-  box-sizing: border-box;
-  background-color: transparent;
+.ck-layout { display:flex; flex-direction:row; gap:16px; padding:16px; min-height:calc(100vh - 80px); box-sizing:border-box; background:transparent; }
+.ck-sidebar { width:280px; display:flex; flex-direction:column; gap:16px; overflow-y:auto; }
+.ck-sidebar h3 { margin-top:0; margin-bottom:16px; }
+.ck-config { display:flex; flex-direction:column; gap:12px; }
+.ck-config label { font-size:14px; margin-bottom:4px; }
+.ck-cost-info { background:var(--success-bg); border:1px solid var(--success-border); color:var(--success-color); padding:12px; border-radius:6px; text-align:center; font-size:14px; }
+.ck-cost-info b { font-size:18px; }
+.ck-main { flex:1; display:flex; flex-direction:column; gap:16px; min-width:0; }
+.ck-header h3 { margin-top:0; margin-bottom:8px; }
+.ck-header p { margin:0; font-size:14px; }
+.ck-editor-container { flex:1; display:flex; flex-direction:column; padding:0; overflow:hidden; min-width:0; }
+.ck-editor { flex:1; width:100%; min-width:0; min-height:360px; padding:16px; font-family:'Fira Code','Courier New',monospace; font-size:15px; line-height:1.6; resize:vertical; border:none; outline:none; border-radius:8px; background:var(--input-bg); color:var(--text-primary); overflow-y:auto; white-space:pre-wrap; box-sizing:border-box; }
+.ck-logs { min-height:80px; max-height:180px; overflow-y:auto; font-family:monospace; font-size:14px; }
+.log-item { margin-bottom:6px; }
+.log-item.success { color:var(--success-color); }
+.log-item.warning { color:var(--warning-color); }
+.log-item.error { color:var(--danger-color); }
+.ck-rightbar { width:320px; display:flex; flex-direction:column; gap:16px; min-width:0; }
+.ck-trace-panel,.ck-scores-panel { display:flex; flex-direction:column; min-width:0; }
+.trace-controls { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+.trace-controls button { padding:4px 8px; font-size:12px; }
+.trace-pc { font-family:monospace; font-size:14px; margin-bottom:12px; }
+.trace-slots { display:flex; flex-wrap:wrap; gap:8px; max-height:250px; overflow-y:auto; }
+.slot { display:flex; gap:6px; padding:6px 10px; border-radius:6px; font-family:monospace; font-size:13px; border:1px solid var(--card-border); background:var(--input-bg); color:var(--text-primary); }
+.slot.input { border-color:var(--primary-color); color:var(--primary-color); }
+.slot.output { border-color:var(--danger-color); color:var(--danger-color); background:var(--error-bg); }
+.slot-idx { color:var(--text-muted); }
+.slot-val { font-weight:bold; }
+.ck-table { width:100%; border-collapse:collapse; font-size:14px; }
+.ck-table th,.ck-table td { padding:8px; border-bottom:1px solid var(--card-border); text-align:left; white-space:nowrap; }
+.ck-table th { color:var(--text-secondary); font-weight:normal; }
+.ck-table td { color:var(--text-primary); }
+.ck-layout button { margin:0; }
+.ck-ops-panel { line-height:1.6; }
+.ck-ops-panel code { background:var(--input-bg); padding:2px 6px; border-radius:4px; color:var(--primary-color); font-family:monospace; }
+.ck-modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; justify-content:center; align-items:center; z-index:9999; padding:12px; box-sizing:border-box; }
+.ck-modal { max-width:600px; width:90%; max-height:80vh; overflow-y:auto; position:relative; animation:ckModalFadeIn .2s ease-out; }
+@keyframes ckModalFadeIn { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+.ck-modal code { background:var(--input-bg); padding:2px 6px; border-radius:4px; color:var(--primary-color); font-family:monospace; }
+@media (max-width:1024px) {
+  .ck-layout { flex-direction:column; height:auto; min-height:calc(100vh - 80px); padding:8px; gap:12px; }
+  .ck-sidebar,.ck-rightbar { width:100%; min-width:0; }
+  .ck-main { width:100%; min-height:65vh; gap:12px; }
+  .ck-editor-container { min-height:250px; }
+  .ck-editor { min-height:100%; }
+  .ck-scores-panel { overflow-x:auto; }
+  .ck-table { min-width:300px; }
+  .ck-levels { display:flex; flex-wrap:wrap; gap:8px; }
+  .ck-levels button { width:auto!important; margin-bottom:0!important; flex:1 1 auto; text-align:center!important; }
 }
-
-/* 左侧 */
-.ck-sidebar {
-  width: 280px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow-y: auto;
-}
-
-.ck-sidebar h3 { margin-top: 0; margin-bottom: 16px; }
-
-.ck-config {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ck-config label { font-size: 14px; margin-bottom: 4px; }
-
-.ck-cost-info {
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  color: var(--success-color);
-  padding: 12px;
-  border-radius: 6px;
-  text-align: center;
-  font-size: 14px;
-}
-.ck-cost-info b { font-size: 18px; }
-
-/* 中间 */
-.ck-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.ck-header h3 { margin-top: 0; margin-bottom: 8px; }
-.ck-header p { margin: 0; font-size: 14px; }
-
-.ck-editor-container {
-  flex: 1;
-  display: flex;
-  padding: 0;
-  overflow: hidden; /* 限制外层 */
-}
-
-.ck-editor {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  padding: 16px;
-  font-family: 'Fira Code', 'Courier New', monospace;
-  font-size: 15px;
-  line-height: 1.6;
-  resize: none;
-  border: none;
-  outline: none;
-  border-radius: 8px;
-  background-color: var(--input-bg);
-  color: var(--text-primary);
-  
-  /* 修复裁剪，添加滑条 */
-  overflow-y: auto; 
-  white-space: pre-wrap;
-}
-
-.ck-logs {
-  height: 120px;
-  overflow-y: auto;
-  font-family: monospace;
-  font-size: 14px;
-}
-.log-item { margin-bottom: 6px; }
-.log-item.success { color: var(--success-color); }
-.log-item.warning { color: var(--warning-color); }
-.log-item.error { color: var(--danger-color); }
-
-/* 右侧 */
-.ck-rightbar {
-  width: 320px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.ck-trace-panel, .ck-scores-panel { display: flex; flex-direction: column; }
-
-.trace-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.trace-controls button { padding: 4px 8px; font-size: 12px; }
-
-.trace-pc { font-family: monospace; font-size: 14px; margin-bottom: 12px; }
-
-.trace-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 250px;
-  overflow-y: auto;
-}
-
-.slot {
-  display: flex;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-family: monospace;
-  font-size: 13px;
-  border: 1px solid var(--card-border);
-  background-color: var(--input-bg);
-  color: var(--text-primary);
-}
-.slot.input {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-}
-.slot.output {
-  border-color: var(--danger-color);
-  color: var(--danger-color);
-  background-color: var(--error-bg);
-}
-.slot-idx { color: var(--text-muted); }
-.slot-val { font-weight: bold; }
-
-/* 表格 */
-.ck-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.ck-table th, .ck-table td {
-  padding: 8px;
-  border-bottom: 1px solid var(--card-border);
-  text-align: left;
-}
-.ck-table th { color: var(--text-secondary); font-weight: normal; }
-.ck-table td { color: var(--text-primary); }
-
-/* 覆盖全局 button */
-.ck-layout button { margin: 0; }
-
-/* 追加到 ck.css 底部 */
-.ck-modal-mask {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 9999;
-}
-
-.ck-modal {
-  max-width: 600px;
-  width: 90%;
-  max-height: 80vh;
-  overflow-y: auto;
-  position: relative;
-  animation: modalFadeIn 0.2s ease-out;
-}
-
-@keyframes modalFadeIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.ck-modal code {
-  background: var(--input-bg);
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: var(--primary-color);
-  font-family: monospace;
-}
-
-@media (max-width: 1024px) {
-  .ck-layout {
-    flex-direction: column;
-    height: auto;
-    min-height: calc(100vh - 80px);
-    padding: 8px;
-    gap: 12px;
-  }
-
-  /* 侧边栏与右侧栏占满全宽 */
-  .ck-sidebar,
-  .ck-rightbar {
-    width: 100%;
-    min-width: 100%;
-  }
-
-  /* 中间主编辑器部分，给一个固定高度防止被压缩 */
-  .ck-main {
-    width: 100%;
-    height: 65vh; 
-    min-height: 500px;
-    gap: 12px;
-  }
-
-  /* 编辑器内框限制高度并允许滚动 */
-  .ck-editor-container {
-    min-height: 250px;
-  }
-
-  .ck-editor {
-    min-height: 100%;
-  }
-
-  /* 表格在窄屏下允许横向滑动 */
-  .ck-scores-panel {
-    overflow-x: auto;
-  }
-  .ck-table {
-    min-width: 300px;
-  }
-  
-  /* 侧边栏中的关卡按钮横向排列，节省高度 */
-  .ck-levels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  
-  .ck-levels button {
-    width: auto !important;
-    margin-bottom: 0 !important;
-    flex: 1 1 auto;
-    text-align: center !important;
-  }
-}
-
-@media (max-width: 600px) {
-  /* 针对极小屏幕进一步优化间距 */
-  .ck-layout {
-    padding: 4px;
-    gap: 8px;
-  }
-
-  .ck-header h3 {
-    font-size: 1.1rem;
-  }
-  
-  .ck-header p {
-    font-size: 0.85rem;
-  }
-
-  .ck-modal {
-    width: 95%;
-    padding: 16px;
-  }
-
-  .ck-cost-info {
-    padding: 8px;
-    font-size: 12px;
-  }
+@media (max-width:600px) {
+  .ck-layout { padding:4px; gap:8px; }
+  .ck-header h3 { font-size:1.1rem; }
+  .ck-header p { font-size:.85rem; }
+  .ck-modal { width:95%; padding:16px; }
+  .ck-cost-info { padding:8px; font-size:12px; }
 }
