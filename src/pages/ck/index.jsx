@@ -213,12 +213,24 @@ const specialFullMark = !!(
     setTraceIdx(res.trace.length - 1);
 
     let allPass = true;
-    for (const t of level.tests) {
+    for (let i = 0; i < level.tests.length; i++) {
+		const t = level.tests[i];
       const r = run(parsedCode, slots, t.in.length, outputSlot, t.in);
-      if (!r.ok || r.output.toString() !== t.out[0].toString()) {
-        allPass = false;
-        break;
-      }
+      if (!r.ok) {
+  setLogs([{
+    type: "warning",
+    msg: `内置测试失败（第 ${i + 1}/${level.tests.length} 组）：输入 (${t.in.join(", ")})，执行错误：${r.error}`,
+  }]);
+  return;
+}
+
+if (r.output.toString() !== t.out[0].toString()) {
+  setLogs([{
+    type: "warning",
+    msg: `内置测试失败（第 ${i + 1}/${level.tests.length} 组）：输入 (${t.in.join(", ")})，期望输出 ${t.out[0]}，实际输出 ${r.output}。`,
+  }]);
+  return;
+}
     }
 
     if (!allPass) {
@@ -382,6 +394,7 @@ const bestCloud = best(cloud.normal || [], level, mergedNormal);
           <div className="ck-modal card" onClick={e => e.stopPropagation()}>
             <h2 className="text-primary">游玩方式</h2>
             <div className="text-secondary" style={{ lineHeight: "1.6", fontSize: "15px" }}>
+			  <p>the reCord player is broKen - 2024.9</p>
               <p>你的目标是写出一段代码，让唱片机完成特定的数学计算。程序需要通过关卡内的全部测试。</p>
               <p>每个关卡有不同的输入、输出要求和资源限制。你可以通过运行程序查看执行过程，并不断优化解法。</p>
               <p>通过关卡可以获得成绩，并参与公共 Pareto 排名。</p>
@@ -397,8 +410,8 @@ const bestCloud = best(cloud.normal || [], level, mergedNormal);
                   {chapter?.extraOps?.length > 0 && (
                     <p>本章节的 {chapter.extraOps.join("、")} 属于 EXTRA 指令，使用后进入独立 EXTRA Pareto，并获得虚分。</p>
                   )}
-                  <p><b>槽位编号：</b>输入占用槽位 0～k-1，后续槽位从 k 开始，初始值均为 0。</p>
-                  <p><b>计分规则：</b>普通分按距离最近的 Pareto 点衰减，参数为 8；EXTRA 使用 proposal 规则，虚分不并入实分。</p>
+                  <p><b>槽位编号：</b>输入占用槽位 0 ~ k-1，后续槽位从 k 开始，初始值均为 0。</p>
+                  <p><b>计分规则：</b>普通分按距离最近的 Pareto 点衰减；EXTRA 使用 proposal 规则，虚分不并入实分。</p>
                 </>
               )}
             </div>

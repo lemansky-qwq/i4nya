@@ -20,7 +20,10 @@ export function rat(n, d = 1n) {
 
 export const ratZero = { n: 0n, d: 1n };
 export const sub = (a, b) => rat(a.n * b.d - b.n * a.d, a.d * b.d);
-export const div = (a, b) => rat(a.n * b.d, a.d * b.n);
+export const div = (a, b) => {
+  if (b.n === 0n) throw new Error("Dividing by zero");
+  return rat(a.n * b.d, a.d * b.n);
+};
 export const eq = (a, b) => a.n === b.n && a.d === b.d;
 export const cmp = (a, b) => {
   const l = a.n * b.d, r = b.n * a.d;
@@ -92,8 +95,19 @@ export function parse(src, slots) {
 
 export function run(code, slots, inputsCount, outputSlot, inputValues) {
   const p = Array.from({ length: slots }, () => ratZero);
-  for (let i = 0; i < inputsCount; i++) {
-    p[i] = rat(BigInt(inputValues[i]));
+
+  if (!Array.isArray(inputValues) ||
+      inputValues.length !== inputsCount ||
+      inputsCount > slots) {
+    return { ok: false, error: "输入数量不匹配", steps: 0, p, trace };
+  }
+
+  try {
+    for (let i = 0; i < inputValues.length; i++) {
+      p[i] = rat(BigInt(inputValues[i]));
+    }
+  } catch (e) {
+    return { ok: false, error: `输入错误：${e.message}`, steps: 0, p, trace };
   }
 
   const maxSteps = (code.length * (code.length + 1)) / 2 + 1;

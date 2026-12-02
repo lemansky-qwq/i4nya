@@ -49,6 +49,8 @@ export default function Navbar({ handleChangeTheme, user }) {
         <Link to="/games" className="nav-link">小游戏</Link>
 		<Link to="/math" className="nav-link">数学工具</Link>
 		<Link to="/friends" className="nav-link">好友列表</Link>
+		<Link to="/fresco" className="nav-link">FRESCO</Link>
+		<Link to="/ck" className="nav-link">破碎的唱片机</Link>
       </div>
 
       <div className="navbar-right">
