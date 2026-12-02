@@ -397,7 +397,7 @@ const bestCloud = best(cloud.normal || [], level, mergedNormal);
                   {chapter?.extraOps?.length > 0 && (
                     <p>本章节的 {chapter.extraOps.join("、")} 属于 EXTRA 指令，使用后进入独立 EXTRA Pareto，并获得虚分。</p>
                   )}
-                  <p><b>槽位编号：</b>输入占用槽位 0～k-1，后续槽位从 k 开始。</p>
+                  <p><b>槽位编号：</b>输入占用槽位 0～k-1，后续槽位从 k 开始，初始值均为 0。</p>
                   <p><b>计分规则：</b>普通分按距离最近的 Pareto 点衰减，参数为 8；EXTRA 使用 proposal 规则，虚分不并入实分。</p>
                 </>
               )}
