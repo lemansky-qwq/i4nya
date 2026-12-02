@@ -157,9 +157,10 @@ export const LEVELS = [
     lv("sign", "1. Sign", "ch2", "n", "sign(n)",
     n => Math.sign(n), [-100, 100], 3, 100),
 
-  lv("equ", "2. Equal", "ch2", "n，m 以及常数 1", "[n = m]（相等为 1，否则为 0）",
-    (n, m) => n === m ? 1 : 0, [-100, 100], 10, 400, {
-		inputCount: 3,
+  lv("zero", "2. Is Zero", "ch2", "n 以及常数 1", "[n = 0]（等于 0 为 1，否则为 0）",
+    n => n === 0 ? 1 : 0, [-100, 100], 10, 400, {
+		inputCount: 2,
+      testType: "oneConst",
       requires: ["sign"],
     }),
 
@@ -167,7 +168,7 @@ export const LEVELS = [
     n => Math.abs(n), [-100, 100], 10, 400, {
       inputCount: 2,
       testType: "oneConst",
-      requires: ["sign"],
+      requires: ["zero"],
     }),
 
   lv("absd", "4. Abs Diff", "ch2", "n，m", "|n - m|",
