@@ -404,8 +404,8 @@ const bestCloud = best(cloud.normal || [], level, mergedNormal);
                   <ul>
                     <li><code>- x y z</code>：让槽位 x 的值变成槽位 y - 槽位 z。</li>
                     <li><code>/ x y z</code>：让槽位 x 的值变成槽位 y / 槽位 z。</li>
-                    {chapter?.id === "ch2" && <li><code>cmp x y z</code>：比较槽位 y 和 z，大于为 1，等于为 0，小于为 -1。</li>}
-                    {chapter?.id === "ch1" && ch2Unlocked && <li><code>cmp x y z</code>：比较槽位 y 和 z，大于为 1，等于为 0，小于为 -1（EXTRA 指令）。</li>}
+                    {chapter?.id === "ch2" && <li><code>cmp x y z</code>：比较槽位 y 和 z，让 x 的值变为：y 小于 z 为 0，否则为 1。</li>}
+                    {chapter?.id === "ch1" && ch2Unlocked && <li><code>cmp x y z</code>：比较槽位 y 和 z，让 x 的值变为：y 小于 z 为 0，否则为 1（EXTRA 指令）。</li>}
                   </ul>
                   {chapter?.extraOps?.length > 0 && (
                     <p>本章节的 {chapter.extraOps.join("、")} 属于 EXTRA 指令，使用后进入独立 EXTRA Pareto，并获得虚分。</p>

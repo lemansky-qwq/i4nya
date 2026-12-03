@@ -27,7 +27,7 @@ export const div = (a, b) => {
 export const eq = (a, b) => a.n === b.n && a.d === b.d;
 export const cmp = (a, b) => {
   const l = a.n * b.d, r = b.n * a.d;
-  return l > r ? 1n : l < r ? -1n : 0n;
+  return l >= r ? 1n : 0n;
 };
 
 // 解析器
