@@ -473,6 +473,7 @@ if (failed.length) {
   const passedRanking = useMemo(() => rankLeaderboard(leaderboard, "passed"), [leaderboard]);
   const scoreRanking = useMemo(() => rankLeaderboard(leaderboard, "score"), [leaderboard]);
   const activeRanking = rankingMode === "passed" ? passedRanking : scoreRanking;
+  const globalNormalFront = mergedNormal;
 
   const loadLeaderboardDetails = async uid => {
     setLeaderboardDetails(old => ({ ...old, [uid]: { loading: true } }));
@@ -727,7 +728,7 @@ if (failed.length) {
             <tbody>
               {safeNormal.map((s, i) => (
                 <tr key={i}>
-                  <td>{s.cost}</td><td>{s.cmds}</td><td>{s.realScore || score(level, s.cost, s.cmds)}</td><td>{s.nick || "-"}</td>
+                  <td>{s.cost}</td><td>{s.cmds}</td><td>{score(level, s.cost, s.cmds, globalNormalFront)}</td><td>{s.nick || "-"}</td>
                 </tr>
               ))}
               {safeNormal.length === 0 && <tr><td colSpan="4" className="text-muted" style={{ textAlign: "center" }}>暂无普通解</td></tr>}
@@ -742,8 +743,8 @@ if (failed.length) {
             <tbody>
               {safeExtra.map((s, i) => (
                 <tr key={i}>
-                  <td>{s.cost}</td><td>{s.cmds}</td><td>{s.realScore || score(level, s.cost, s.cmds)}</td>
-                  <td>{extraScore(level, s, mergedNormal)}</td><td>{s.extraOps.join("+")}</td><td>{s.nick || "-"}</td>
+                  <td>{s.cost}</td><td>{s.cmds}</td><td>{score(level, s.cost, s.cmds, globalNormalFront)}</td>
+                  <td>{extraScore(level, s, mergedNormal, globalNormalFront)}</td><td>{s.extraOps.join("+")}</td><td>{s.nick || "-"}</td>
                 </tr>
               ))}
               {safeExtra.length === 0 && <tr><td colSpan="6" className="text-muted" style={{ textAlign: "center" }}>暂无 EXTRA 解</td></tr>}
@@ -758,15 +759,15 @@ if (failed.length) {
             <thead><tr><th>Cost</th><th>Cmds</th><th>实分</th></tr></thead>
             <tbody>
               {safeParetoScores.map((s, i) => (
-                <tr key={i}><td>{s.cost}</td><td>{s.cmds}</td><td>{score(level, s.cost, s.cmds)}</td></tr>
+                <tr key={i}><td>{s.cost}</td><td>{s.cmds}</td><td>{score(level, s.cost, s.cmds, globalNormalFront)}</td></tr>
               ))}
               {safeParetoScores.length === 0 && <tr><td colSpan="3" className="text-muted" style={{ textAlign: "center" }}>暂无记录</td></tr>}
             </tbody>
           </table>
           {bestMine && (
             <p className="text-muted" style={{ fontSize: "12px", marginTop: "6px" }}>
-              我的最佳 {score(level, bestMine.cost, bestMine.cmds)} 分，与云端普通最佳差 {
-                Math.max(0, (bestCloud ? (Number(bestCloud.realScore) > 0 ? Number(bestCloud.realScore) : score(level, bestCloud.cost, bestCloud.cmds)) : 0) - score(level, bestMine.cost, bestMine.cmds))
+              我的最佳 {score(level, bestMine.cost, bestMine.cmds, globalNormalFront)} 分，与云端普通最佳差 {
+                Math.max(0, (bestCloud ? (Number(bestCloud.realScore) > 0 ? Number(bestCloud.realScore) : score(level, bestCloud.cost, bestCloud.cmds, globalNormalFront)) : 0) - score(level, bestMine.cost, bestMine.cmds, globalNormalFront))
               } 分。
             </p>
           )}

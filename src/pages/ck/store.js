@@ -76,10 +76,15 @@ const baseScore = M => Math.max(0, Math.min(M - 100, 100));
 
 // 普通分：到普通 Pareto 前沿的最近曼哈顿距离，衰减参数固定为 8。
 export function score(level, costOrPoint, cmdsOrFront, maybeFront) {
-  const point = typeof costOrPoint === "object" ? costOrPoint : { cost: Number(costOrPoint), cmds: Number(cmdsOrFront) };
-  const front = (typeof costOrPoint === "object" ? cmdsOrFront : maybeFront) || [point];
+  const point = typeof costOrPoint === "object"
+    ? costOrPoint
+    : { cost: Number(costOrPoint), cmds: Number(cmdsOrFront) };
+
+  const front = typeof costOrPoint === "object" ? cmdsOrFront : maybeFront;
+  if (!Array.isArray(front)) return 0;
+
   const M = Math.max(0, Number(level?.difficulty) || 100);
-  const d = front.length ? Math.min(...front.map(p => distance(point, p))) : 0;
+  const d = front.length ? Math.min(...front.map(p => distance(point, p))) : Infinity;
   const B = baseScore(M);
   return Math.round(B + (M - B) * DECAY / (DECAY + d));
 }
