@@ -381,18 +381,25 @@ export default function CKPage() {
     setTraceIdx(res.trace.length - 1);
 
     let allPass = true;
-    for (const t of level.tests) {
-      const r = run(parsedCode, slots, t.in.length, outputSlot, t.in);
-      if (!r.ok || r.output.toString() !== t.out[0].toString()) {
-        allPass = false;
-        break;
-      }
-    }
+    let failed = [];
 
-    if (!allPass) {
-      setLogs([{ type: "warning", msg: `自定义运行输出: ${res.output}，未通过关卡内置测试。` }]);
-      return;
-    }
+for (const t of level.tests) {
+  const r = run(parsedCode, slots, t.in.length, outputSlot, t.in);
+  if (!r.ok) {
+    failed.push(`输入 (${t.in.join(", ")})：运行错误：${r.error}`);
+  } else if (r.output.toString() !== t.out[0].toString()) {
+    failed.push(`输入 (${t.in.join(", ")})：期望 ${t.out[0]}，实际 ${r.output}`);
+  }
+}
+
+if (failed.length) {
+  setLogs([
+    { type: "warning", msg: `自定义运行输出: ${res.output}，未通过 ${failed.length} 组内置测试。` },
+    ...failed.slice(0, 2).map(msg => ({ type: "error", msg })),
+    ...(failed.length > 2 ? [{ type: "warning", msg: `另有 ${failed.length - 2} 组错误未显示。` }] : []),
+  ]);
+  return;
+}
 
     const resultScore = { cost: currentCost, cmds: parsedCode.length, date: Date.now(), at: Date.now(), solution: code, extraOps };
     const mergedNormalBefore = pareto(mergePoints(cloud.normal, personalScores.filter(p => !p.extraOps?.length), scores.filter(p => !p.extraOps?.length)));
@@ -858,7 +865,7 @@ export default function CKPage() {
                                                 <td>
                                                   {row.uid === user?.uid && signedIn ? (
                                                     <button className="btn btn-secondary" onClick={() => downloadPointSolution(row, target, point)}>
-                                                      下载我的 .ck
+                                                      下载 .ck
                                                     </button>
                                                   ) : <span className="text-muted">不可下载他人解法</span>}
                                                 </td>

@@ -41,26 +41,27 @@ const generateTests = (f, inputCount, range, seed = 0x12345678, fixedParams = {}
     r.push({ in: input, out: [f(...input)] });
   };
 
-  // 1. 收集关键边界值
-  const rawBounds = [a, b];
-  if (a <= 0 && b >= 0) rawBounds.push(0);
-  if (a <= 1 && b >= 1) rawBounds.push(1);
-  if (a <= -1 && b >= -1) rawBounds.push(-1);
-  
-  // 去重
-  const bounds = [...new Set(rawBounds)];
+  // 1. 默认测试点：单输入 1，双输入 1,2，三输入 1,2,3
+const defaults = [1, 2, 3].slice(0, inputCount);
+if (defaults.every(x => x >= a && x <= b)) add(defaults);
 
-  // 2. 生成所有边界值的全排列组合
-  const genBounds = (cur) => {
-    if (cur.length === inputCount) {
-      add(cur);
-      return;
-    }
-    for (const v of bounds) {
-      genBounds([...cur, v]);
-    }
-  };
-  genBounds([]);
+// 2. 收集关键边界值
+const rawBounds = [a, b];
+if (a <= 0 && b >= 0) rawBounds.push(0);
+if (a <= 1 && b >= 1) rawBounds.push(1);
+if (a <= -1 && b >= -1) rawBounds.push(-1);
+
+const bounds = [...new Set(rawBounds)];
+
+// 3. 生成所有边界值的全排列组合
+const genBounds = cur => {
+  if (cur.length === inputCount) {
+    add(cur);
+    return;
+  }
+  for (const v of bounds) genBounds([...cur, v]);
+};
+genBounds([]);
 
   // 3. 固定种子的伪随机数据
   const rnd = makeRandom(seed ^ Math.imul(a, 0x45d9f3b) ^ Math.imul(b, 0x119de1f3));
@@ -138,7 +139,7 @@ export const LEVELS = [
     requires: ["double"],
   }),
 
-  lv("homo", "4. Homo", "ch1", "n", "114", () => 114, [1, 100], 10, 400, {
+  lv("homo", "4. Homo", "ch1", "n", "114", () => 114, [1, 100], 10, 350, {
     requires: ["add1"],
     specialRules: { id: "no-div", absentOps: ["/"], fullMark: true, paretoOnly: true },
   }),
@@ -155,18 +156,20 @@ export const LEVELS = [
   }),
 
   // ========== 第二章 ==========
-  lv("sign", "1. Sign", "ch2", "n", "sign(n)", n => Math.sign(n), [-100, 100], 3, 200),
+  lv("sign", "1. Sign", "ch2", "n", "sign(n)", n => Math.sign(n), [-100, 100], 3, 250),
 
-  lv("equ", "2. Equal", "ch2", "n，m", "[n = m]（相等为 1，否则为 0）", (n, m) => n === m ? 1 : 0, [-100, 100], 4, 250),
+  lv("equ", "2. Equal", "ch2", "n，m", "[n = m]（相等为 1，否则为 0）",
+	 (n, m) => n === m ? 1 : 0, [-100, 100], 10, 250,{requires: ["sign"],}),
 
-  lv("absd", "3. Abs Diff", "ch2", "n，m", "|n - m|", (n, m) => Math.abs(n - m), [-100, 100], 4, 400),
+  lv("absd", "3. Abs Diff", "ch2", "n，m", "|n - m|",
+	 (n, m) => Math.abs(n - m), [-100, 100], 10, 350,{requires: ["sign"],}),
 
-  lv("max", "4. Max", "ch2", "n，m", "max(n, m)", (n, m) => Math.max(n, m), [-100, 100], 4, 400),
+  lv("max", "4. Max", "ch2", "n，m", "max(n, m)", (n, m) => Math.max(n, m), [-100, 100], 10, 400),
 
-  lv("median", "5. Median of 3", "ch2", "n，m，k", "三个数的中位数", (n, m, k) => {
+  lv("median", "5. Median of 3", "ch2", "a，b，c", "三个数的中位数", (n, m, k) => {
     const arr = [n, m, k].sort((a, b) => a - b);
     return arr[1];
-  }, [-100, 100], 5, 500, { inputCount: 3 }), // 三个数全排列随机
+  }, [-100, 100], 10, 500, { inputCount: 3 ,requires: ["max"],}), // 三个数全排列随机
 ];
 
 export const OPERATIONS = {
