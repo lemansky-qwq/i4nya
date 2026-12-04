@@ -600,7 +600,7 @@ if (failed.length) {
           {CHAPTERS.map(ch => (
             <div key={ch.id} style={{ marginBottom: "14px" }}>
               <h4 className="text-secondary" style={{ margin: "8px 0" }}>{ch.name}</h4>
-              {!chapterUnlocked(ch) && <p className="text-muted">第一章至少 3 关取得大于 0 分后解锁</p>}
+              {!chapterUnlocked(ch) && <p className="text-muted">第一章至少 4 关取得大于 0 分后解锁</p>}
               {LEVELS.filter(l => l.chapterId === ch.id).map(l => (
                 <button
                   key={l.id}
