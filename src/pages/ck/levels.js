@@ -118,7 +118,7 @@ const lv = (id, name, chapterId, k, out, f, range = [1, 100], slots = 10, diffic
     difficulty,
     range,
     inputCount,
-    desc: `输入 ${k}，输出 ${out}`,
+    desc: `输入 ${k}，数据范围 ${range[0]} ~ ${range[1]}，输出 ${out}`,
     defaultSlots: slots,
     // 使用最通用的 generateTests，并将 fixedParams 传入
     tests: generateTests(f, inputCount, range, 0x12345678, fixedParams),
@@ -169,7 +169,7 @@ export const LEVELS = [
   lv("median", "5. Median of 3", "ch2", "a，b，c", "三个数的中位数", (n, m, k) => {
     const arr = [n, m, k].sort((a, b) => a - b);
     return arr[1];
-  }, [-100, 100], 10, 500, { inputCount: 3 ,requires: ["max"],}), // 三个数全排列随机
+  }, [-100, 100], 10, 600, { inputCount: 3 ,requires: ["max"],}), // 三个数全排列随机
 ];
 
 export const OPERATIONS = {
