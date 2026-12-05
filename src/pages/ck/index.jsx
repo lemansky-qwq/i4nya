@@ -581,10 +581,11 @@ if (failed.length) {
           <div className="ck-modal card" onClick={e => e.stopPropagation()}>
             <h2 className="text-primary">游玩方式</h2>
             <div className="text-secondary" style={{ lineHeight: "1.6", fontSize: "15px" }}>
-              <p>你的目标是写出一段程序，让唱片机对给定输入完成指定的数学计算。每道关卡都有一组内置测试，全部通过后才会记录成绩。</p>
-              <p><b>章节规则：</b> 每章会逐步开放新的操作。章节专属的 EXTRA 操作会进入独立 Pareto 赛道并计算虚分；虚分不计入排行榜总分。</p>
-              <p><b>槽位编号：</b> 输入占用槽位 0～k-1，后续槽位从 k 开始，初始均为 0。<br/><b>计分规则：</b> 普通分按距离最近的 Pareto 点衰减，参数为 8；EXTRA 使用 proposal 规则，虚分不并入实分。</p>
-            </div>
+  <p><b>初值：</b>输入依次存放在 Slot 0～k-1，其余槽位初始值均为 0。</p>
+  <p><b>Cost：</b>使用的最高槽位编号；<b>Cmds：</b>指令总数（行数）。越小越好。</p>
+  <p><b>Pareto：</b>同时比较 Cost 和 Cmds，保留互不支配的解法。</p>
+  <p><b>EXTRA：</b>使用独立 Pareto 赛道计算虚分，暂不计入排行榜总分。</p>
+</div>
             <button className="btn btn-primary" onClick={() => setShowIntro(false)} style={{ marginTop: "20px" }}>我知道了</button>
           </div>
         </div>
